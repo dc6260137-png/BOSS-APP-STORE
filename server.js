@@ -224,10 +224,10 @@ function card(a,i){
 var DLBLOB={}, DLCTRL={};
 function dlHtml(a,label){
   var done=!!DLBLOB[a.id];
-  return '<button class="dl" data-dl="'+esc(a.id)+'" onclick="dlApp(\''+esc(a.id)+'\',this)">'+
+  return '<button class="dl" data-dl="'+esc(a.id)+'" onclick="dlApp(\\''+esc(a.id)+'\\',this)">'+
     (done?'Install Karo (APK kholo)':label)+'</button>'+
     '<div class="prog" data-prog="'+esc(a.id)+'"><div class="bar"><div class="fill"></div></div>'+
-    '<div class="txt"></div><button class="roko" onclick="dlCancel(\''+esc(a.id)+'\')">Roko</button></div>';
+    '<div class="txt"></div><button class="roko" onclick="dlCancel(\\''+esc(a.id)+'\\')">Roko</button></div>';
 }
 function dlEls(id){
   return {btns:document.querySelectorAll('[data-dl="'+id+'"]'),
@@ -252,7 +252,7 @@ function dlInstall(id){
   var blob=DLBLOB[id]; if(!blob||!a)return;
   var u=URL.createObjectURL(blob);
   var link=document.createElement('a');
-  link.href=u; link.download=(a.name||'app').replace(/[^\w\- ]+/g,'')+'.apk';
+  link.href=u; link.download=(a.name||'app').replace(/[^\\w\\- ]+/g,'')+'.apk';
   document.body.appendChild(link); link.click(); link.remove();
   setTimeout(function(){URL.revokeObjectURL(u)},4000);
 }
@@ -294,7 +294,7 @@ function render(){
       (a.name+' '+a.description+' '+a.pkg+' '+a.category).toLowerCase().indexOf(q)>=0)});
   var main=document.getElementById('main'), html='';
   if(!ALL.length){
-    main.innerHTML='<div class="empty"><div class="e">🛍️</div><h4>Apps aa rahe hain…</h4>'+
+    main.innerHTML='<div class="empty"><div class="e">🛍️</div><h4>Abhi koi app nahi hai</h4>'+
     '<p>Apps jald aa rahe hain, thodi der baad dobara dekho. ✨</p></div>';return;
   }
   if(!q&&cat==='Sab'){
@@ -357,7 +357,7 @@ function renderPost(){
   document.getElementById('postbanner').onclick=function(){
     if(p.appId){var a=ALL.filter(function(x){return x.id===p.appId})[0];
       if(a){cat='Sab';document.getElementById('q').value=a.name;chips();render();window.scrollTo({top:0,behavior:'smooth'});return}}
-    if(p.link){var u=/^https?:\/\//.test(p.link)?p.link:'https://'+p.link;
+    if(p.link){var u=/^https?:\\/\\//.test(p.link)?p.link:'https://'+p.link;
       window.open(u,'_blank','noopener')}
   };
 }
@@ -390,15 +390,23 @@ fetch('/api/posts').then(function(r){return r.json()}).then(function(a){
   POSTS=Array.isArray(a)?a:[];renderPost();
   if(POSTS.length>1)postTimer=setInterval(function(){postIdx++;renderPost()},4000);
 }).catch(function(){});
-fetch('/api/apps').then(function(r){return r.json()}).then(function(a){
-  ALL=Array.isArray(a)?a:[];
-  document.getElementById('nApps').textContent=ALL.length;
-  document.getElementById('nDl').textContent=ALL.reduce(function(s,x){return s+(x.downloads||0)},0);
-  chips();render();
-}).catch(function(){
-  document.getElementById('main').innerHTML='<div class="empty"><div class="e">😔</div>'+
-  '<h4>Apps nahi aaye</h4><p>Internet check karke page dobara kholo.</p></div>';
-});
+function loadApps(tryNo){
+  fetch('/api/apps').then(function(r){if(!r.ok)throw new Error('code '+r.status);return r.json()})
+  .then(function(a){
+    ALL=Array.isArray(a)?a:[];
+    document.getElementById('nApps').textContent=ALL.length;
+    document.getElementById('nDl').textContent=ALL.reduce(function(s,x){return s+(x.downloads||0)},0);
+    chips();render();
+  }).catch(function(){
+    if(tryNo<3){setTimeout(function(){loadApps(tryNo+1)},2500);return}
+    document.getElementById('nApps').textContent='0';
+    document.getElementById('nDl').textContent='0';
+    document.getElementById('main').innerHTML='<div class="empty"><div class="e">😔</div>'+
+    '<h4>Apps nahi aaye</h4><p>Internet check karke dobara try karo.</p>'+
+    '<button class="dl" style="max-width:280px;margin:16px auto 0" onclick="location.reload()">Dobara Try Karo</button></div>';
+  });
+}
+loadApps(0);
 </script></body></html>`;
 
 http.createServer((req, res) => {
